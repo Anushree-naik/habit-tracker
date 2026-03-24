@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+{% block title %}Stats{% endblock %}
+
+{% block content %}
+<div class="space-y-8 animate-fade-in">
+
+  <!-- ── Header ─────────────────────────────────────────────────── -->
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Statistics</h1>
+    <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">Your habit performance overview</p>
+  </div>
+
+  {% if total_habits == 0 %}
+  <div class="text-center py-20 bg-white dark:bg-gray-900 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700">
+    <p class="text-gray-500 dark:text-gray-400 text-sm mb-4">No habits yet — nothing to report!</p>
+    <a href="{{ url_for('habits.create') }}"
+       class="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition-colors">
+      Create your first habit
+    </a>
+  </div>
+
+  {% else %}
+
+  <!-- ── Summary cards ──────────────────────────────────────────── -->
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm text-center">
+      <p class="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">{{ total_habits }}</p>
+      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1.5 uppercase tracking-wide">Active Habits</p>
+    </div>
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm text-center">
+      <p class="text-3xl font-extrabold text-emerald-500">{{ avg_30d }}%</p>
+      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1.5 uppercase tracking-wide">Avg 30-Day Rate</p>
+    </div>
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm text-center">
+      <p class="text-3xl font-extrabold text-amber-500">{{ best_current_streak }}</p>
+      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1.5 uppercase tracking-wide">Best Streak Now</p>
+    </div>
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm text-center">
+      <p class="text-3xl font-extrabold text-purple-500">{{ best_longest_streak }}</p>
+      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1.5 uppercase tracking-wide">Longest Streak Ever</p>
+    </div>
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm text-center col-span-2 sm:col-span-1">
+      <p class="text-3xl font-extrabold text-gray-800 dark:text-gray-100">{{ total_completions }}</p>
+      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1.5 uppercase tracking-wide">Total Check-ins</p>
+    </div>
+  </div>
+
+  <!-- ── Overall activity heatmap ───────────────────────────────── -->
+  <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
+    <div class="flex items-center justify-between mb-5">
+      <h2 class="text-base font-semibold text-gray-900 dark:text-white">Overall Activity</h2>
+      <div class="flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500">
+        <span>Less</span>
+        <div class="flex gap-1">
+          <div class="w-3 h-3 rounded-sm bg-gray-100 dark:bg-gray-800"></div>
+          <div class="w-3 h-3 rounded-sm bg-emerald-200 dark:bg-emerald-900"></div>
+          <div class="w-3 h-3 rounded-sm bg-emerald-300 dark:bg-emerald-700"></div>
+          <div class="w-3 h-3 rounded-sm bg-emerald-400 dark:bg-emerald-600"></div>
+          <div class="w-3 h-3 rounded-sm bg-emerald-500"></div>
+        </div>
+        <span>More</span>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto scrollbar-hide pb-2">
+      <div class="flex gap-1 min-w-max">
+        <!-- Day labels -->
+        <div class="flex flex-col gap-1 mr-1 pt-5">
+          {% for label in ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'] %}
+          <div class="w-7 h-3 text-right text-xs text-gray-400 dark:text-gray-600 leading-3 pr-1">{{ label }}</div>
+          {% endfor %}
+        </div>
+
+        {% for week in overall_heatmap %}
+        <div class="flex flex-col gap-1">
+          <!-- Month label -->
+          {% set show_month = namespace(label='') %}
+          {% for day in week %}
+            {% if day and day.date[8:10]|int <= 7 and loop.index0 == 0 %}
+              {% set show_month.label = day.date[5:7] %}
+            {% endif %}
+          {% endfor %}
+          <div class="h-4 text-xs text-gray-400 dark:text-gray-500 leading-4 whitespace-nowrap">
+            {% if show_month.label %}
+              {% set month_names = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'May','06':'Jun','07':'Jul','08':'Aug','09':'Sep','10':'Oct','11':'Nov','12':'Dec'} %}
+              {{ month_names.get(show_month.label, '') }}
+            {% endif %}
+          </div>
+          {% for day in week %}
+            {% if day %}
+            {% set level_colors = {
+              0: ('bg-gray-100 dark:bg-gray-800', ''),
+              1: ('', '#bbf7d0'),
+              2: ('', '#86efac'),
+              3: ('', '#4ade80'),
+              4: ('', '#16a34a'),
+            } %}
+            <div class="heatmap-cell w-3 h-3 rounded-sm cursor-default relative group/cell"
+                 {% if day.level == 0 %}
+                 style="background-color: #f3f4f6"
+                 data-dark-color="#1f2937"
+                 {% else %}
+                 style="background-color: {{ level_colors[day.level][1] }}"
+                 data-dark-color="{{ ['','#14532d','#166534','#15803d','#16a34a'][day.level] }}"
+                 {% endif %}
+                 title="{{ day.label }}: {{ day.done }}/{{ day.total }} habits ({{ day.pct }}%)">
+              <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-20
+                          bg-gray-900 dark:bg-gray-700 text-white text-xs rounded-lg px-2.5 py-1.5
+                          whitespace-nowrap opacity-0 group-hover/cell:opacity-100 pointer-events-none
+                          transition-opacity duration-150 shadow-lg">
+                {{ day.label }}: {{ day.done }}/{{ day.total }} ({{ day.pct }}%)
+                <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-700"></div>
+              </div>
+            </div>
+            {% else %}
+            <div class="w-3 h-3"></div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Charts row ─────────────────────────────────────────────── -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+    <!-- 30-day trend -->
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
+      <h2 class="text-base font-semibold text-gray-900 dark:text-white mb-5">30-Day Completion Trend</h2>
+      <canvas id="trendChart" height="200"></canvas>
+    </div>
+
+    <!-- Top habits -->
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
+      <h2 class="text-base font-semibold text-gray-900 dark:text-white mb-5">Top Habits (30 Days)</h2>
+      <canvas id="topHabitsChart" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- ── Weekly summary ─────────────────────────────────────────── -->
+  <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
+    <h2 class="text-base font-semibold text-gray-900 dark:text-white mb-5">Weekly Summary (Last 8 Weeks)</h2>
+    <canvas id="weeklyChart" height="120"></canvas>
+  </div>
+
+  <!-- ── Per-habit breakdown ────────────────────────────────────── -->
+  <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
+    <h2 class="text-base font-semibold text-gray-900 dark:text-white mb-5">Habit Breakdown</h2>
+    <div class="space-y-4">
+      {% for h in habits | sort(attribute='completion_rate_30d', reverse=True) %}
+      <div class="flex items-center gap-4">
+        <a href="{{ url_for('habits.heatmap', habit_id=h.id) }}"
+           class="flex items-center gap-3 flex-1 min-w-0 group">
+          <div class="w-8 h-8 rounded-lg flex-shrink-0 shadow-sm" style="background-color: {{ h.color }}"></div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between mb-1">
+              <p class="text-sm font-medium text-gray-800 dark:text-gray-200 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                {{ h.name }}
+              </p>
+              <span class="text-sm font-bold ml-3 flex-shrink-0" style="color: {{ h.color }}">{{ h.completion_rate_30d }}%</span>
+            </div>
+            <div class="h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-700" style="width: {{ h.completion_rate_30d }}%; background-color: {{ h.color }}"></div>
+            </div>
+          </div>
+        </a>
+        <div class="flex-shrink-0 text-right text-xs text-gray-400 dark:text-gray-500 w-28 hidden sm:block">
+          <span class="text-amber-500 font-medium">🔥 {{ h.current_streak }}d</span>
+          · best {{ h.longest_streak }}d
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const trendData    = {{ trend | tojson }};
+const topHabits    = {{ top_habits | map(attribute='name') | list | tojson }};
+const topRates     = {{ top_habits | map(attribute='completion_rate_30d') | list | tojson }};
+const topColors    = {{ top_habits | map(attribute='color') | list | tojson }};
+const weeklyData   = {{ weekly_summary | tojson }};
+
+const dark = document.documentElement.classList.contains('dark');
+const gridColor = dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+const textColor = dark ? '#9ca3af' : '#6b7280';
+
+// Dark-mode heatmap cells
+document.addEventListener('DOMContentLoaded', () => {
+  function applyHeatmapTheme(isDark) {
+    document.querySelectorAll('[data-dark-color]').forEach(el => {
+      el.style.backgroundColor = isDark ? el.dataset.darkColor : el.style.backgroundColor;
+    });
+  }
+  applyHeatmapTheme(dark);
+
+  const obs = new MutationObserver(() => {
+    const nowDark = document.documentElement.classList.contains('dark');
+    document.querySelectorAll('[data-dark-color]').forEach(el => {
+      const lightColors = { '#1f2937':'#f3f4f6', '#14532d':'#bbf7d0', '#166534':'#86efac', '#15803d':'#4ade80', '#16a34a':'#16a34a' };
+      el.style.backgroundColor = nowDark ? el.dataset.darkColor : (lightColors[el.dataset.darkColor] || '#f3f4f6');
+    });
+  });
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+  // ── 30-day trend line chart ──
+  const trendCtx = document.getElementById('trendChart');
+  if (trendCtx) {
+    new Chart(trendCtx, {
+      type: 'line',
+      data: {
+        labels: trendData.map(d => d.label),
+        datasets: [{
+          label: 'Completion %',
+          data: trendData.map(d => d.pct),
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99,102,241,0.1)',
+          borderWidth: 2.5,
+          pointBackgroundColor: '#6366f1',
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          fill: true,
+          tension: 0.4,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => ` ${ctx.raw}%` } }
+        },
+        scales: {
+          y: {
+            beginAtZero: true, max: 100,
+            ticks: { color: textColor, callback: v => v + '%', stepSize: 25 },
+            grid: { color: gridColor },
+            border: { display: false },
+          },
+          x: {
+            ticks: { color: textColor, maxTicksLimit: 8, maxRotation: 0 },
+            grid: { display: false },
+            border: { display: false },
+          }
+        }
+      }
+    });
+  }
+
+  // ── Top habits horizontal bar chart ──
+  const topCtx = document.getElementById('topHabitsChart');
+  if (topCtx) {
+    new Chart(topCtx, {
+      type: 'bar',
+      data: {
+        labels: topHabits,
+        datasets: [{
+          label: 'Completion %',
+          data: topRates,
+          backgroundColor: topColors.map(c => c + 'cc'),
+          borderColor: topColors,
+          borderWidth: 1.5,
+          borderRadius: 6,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => ` ${ctx.raw}%` } }
+        },
+        scales: {
+          x: {
+            beginAtZero: true, max: 100,
+            ticks: { color: textColor, callback: v => v + '%' },
+            grid: { color: gridColor },
+            border: { display: false },
+          },
+          y: {
+            ticks: { color: textColor },
+            grid: { display: false },
+            border: { display: false },
+          }
+        }
+      }
+    });
+  }
+
+  // ── Weekly summary bar chart ──
+  const weekCtx = document.getElementById('weeklyChart');
+  if (weekCtx) {
+    new Chart(weekCtx, {
+      type: 'bar',
+      data: {
+        labels: weeklyData.map(d => d.label),
+        datasets: [{
+          label: 'Completion %',
+          data: weeklyData.map(d => d.pct),
+          backgroundColor: weeklyData.map((_, i) =>
+            i === weeklyData.length - 1 ? '#6366f1' : (dark ? 'rgba(99,102,241,0.35)' : 'rgba(99,102,241,0.25)')
+          ),
+          borderColor: '#6366f1',
+          borderWidth: weeklyData.map((_, i) => i === weeklyData.length - 1 ? 2 : 0),
+          borderRadius: 8,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => ` ${ctx.raw}% (${weeklyData[ctx.dataIndex].done}/${weeklyData[ctx.dataIndex].possible} check-ins)`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true, max: 100,
+            ticks: { color: textColor, callback: v => v + '%', stepSize: 25 },
+            grid: { color: gridColor },
+            border: { display: false },
+          },
+          x: {
+            ticks: { color: textColor },
+            grid: { display: false },
+            border: { display: false },
+          }
+        }
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+
+{% block content %}
+<div class="min-h-[80vh] flex items-center justify-center py-8">
+  <div class="w-full max-w-md animate-slide-up">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-800 p-8">
+
+      <!-- Header -->
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-14 h-14 bg-indigo-600 rounded-2xl shadow-lg mb-4">
+          <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+          </svg>
+        </div>
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Create your account</h1>
+        <p class="text-gray-500 dark:text-gray-400 mt-1 text-sm">Start building better habits today</p>
+      </div>
+
+      <form method="POST" action="{{ url_for('auth.register') }}" x-data="registerForm()" @submit="submitting = true" novalidate>
+        <div class="space-y-5">
+
+          <div>
+            <label for="username" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              Username
+            </label>
+            <input
+              id="username" name="username" type="text" autocomplete="username"
+              required minlength="3" placeholder="johndoe"
+              class="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700
+                     bg-white dark:bg-gray-800 text-gray-900 dark:text-white
+                     placeholder-gray-400 dark:placeholder-gray-500
+                     focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+                     transition-colors text-sm"
+            />
+          </div>
+
+          <div>
+            <label for="email" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              Email address
+            </label>
+            <input
+              id="email" name="email" type="email" autocomplete="email"
+              required placeholder="you@example.com"
+              class="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700
+                     bg-white dark:bg-gray-800 text-gray-900 dark:text-white
+                     placeholder-gray-400 dark:placeholder-gray-500
+                     focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+                     transition-colors text-sm"
+            />
+          </div>
+
+          <div>
+            <label for="password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              Password
+            </label>
+            <div class="relative">
+              <input
+                id="password" name="password" :type="showPwd ? 'text' : 'password'"
+                autocomplete="new-password" required minlength="8"
+                placeholder="Min. 8 characters"
+                x-model="password"
+                class="w-full px-4 py-2.5 pr-11 rounded-xl border border-gray-300 dark:border-gray-700
+                       bg-white dark:bg-gray-800 text-gray-900 dark:text-white
+                       placeholder-gray-400 dark:placeholder-gray-500
+                       focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+                       transition-colors text-sm"
+              />
+              <button type="button" @click="showPwd = !showPwd"
+                      class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
+                <svg x-show="!showPwd" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                </svg>
+                <svg x-show="showPwd" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                </svg>
+              </button>
+            </div>
+            <!-- Strength indicator -->
+            <div class="mt-2 flex gap-1" x-show="password.length > 0">
+              <template x-for="i in 4">
+                <div class="h-1 flex-1 rounded-full transition-colors duration-300"
+                     :class="strengthLevel >= i ? strengthColor : 'bg-gray-200 dark:bg-gray-700'"></div>
+              </template>
+            </div>
+            <p x-show="password.length > 0" class="text-xs mt-1" :class="strengthTextColor" x-text="strengthLabel"></p>
+          </div>
+
+          <div>
+            <label for="confirm_password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              Confirm Password
+            </label>
+            <input
+              id="confirm_password" name="confirm_password" :type="showPwd ? 'text' : 'password'"
+              autocomplete="new-password" required placeholder="Re-enter password"
+              x-model="confirm"
+              class="w-full px-4 py-2.5 rounded-xl border transition-colors text-sm
+                     focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+                     bg-white dark:bg-gray-800 text-gray-900 dark:text-white
+                     placeholder-gray-400 dark:placeholder-gray-500"
+              :class="confirm.length > 0 && confirm !== password
+                        ? 'border-red-400 dark:border-red-500'
+                        : 'border-gray-300 dark:border-gray-700'"
+            />
+            <p x-show="confirm.length > 0 && confirm !== password" x-cloak
+               class="text-xs text-red-500 dark:text-red-400 mt-1">Passwords do not match.</p>
+          </div>
+
+          <button type="submit"
+                  :disabled="submitting || (confirm.length > 0 && confirm !== password)"
+                  class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700
+                         disabled:bg-indigo-400 disabled:cursor-not-allowed text-white
+                         font-semibold rounded-xl transition-colors text-sm shadow-sm flex items-center justify-center gap-2">
+            <svg x-show="submitting" x-cloak class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+            </svg>
+            <span x-text="submitting ? 'Creating account…' : 'Create account'">Create account</span>
+          </button>
+        </div>
+      </form>
+
+      <p class="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">
+        Already have an account?
+        <a href="{{ url_for('auth.login') }}" class="font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+          Sign in
+        </a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+function registerForm() {
+  return {
+    showPwd: false,
+    submitting: false,
+    password: '',
+    confirm: '',
+    get strengthLevel() {
+      const p = this.password;
+      if (p.length < 6) return 1;
+      let s = 0;
+      if (p.length >= 8) s++;
+      if (/[A-Z]/.test(p)) s++;
+      if (/[0-9]/.test(p)) s++;
+      if (/[^A-Za-z0-9]/.test(p)) s++;
+      return Math.max(1, s);
+    },
+    get strengthColor() {
+      return ['', 'bg-red-400', 'bg-amber-400', 'bg-yellow-400', 'bg-emerald-500'][this.strengthLevel];
+    },
+    get strengthTextColor() {
+      return ['', 'text-red-500', 'text-amber-500', 'text-yellow-500', 'text-emerald-600'][this.strengthLevel];
+    },
+    get strengthLabel() {
+      return ['', 'Weak', 'Fair', 'Good', 'Strong'][this.strengthLevel];
+    },
+  };
+}
+</script>
+{% endblock %}

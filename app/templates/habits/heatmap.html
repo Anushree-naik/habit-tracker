@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block title %}{{ habit.name }} — Heatmap{% endblock %}
+
+{% block content %}
+<div class="space-y-6 animate-fade-in">
+
+  <!-- ── Header ─────────────────────────────────────────────────── -->
+  <div>
+    <a href="{{ url_for('habits.index') }}"
+       class="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors mb-3">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+      </svg>
+      Back to Habits
+    </a>
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl shadow-sm flex-shrink-0" style="background-color: {{ habit.color }}"></div>
+      <div>
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ habit.name }}</h1>
+        {% if habit.description %}
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ habit.description }}</p>
+        {% endif %}
+      </div>
+      {% if habit.category %}
+      <span class="ml-auto inline-block px-3 py-1 text-xs font-medium rounded-full
+        {% if habit.category == 'health' %}bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300
+        {% elif habit.category == 'productivity' %}bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300
+        {% elif habit.category == 'learning' %}bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300
+        {% elif habit.category == 'fitness' %}bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300
+        {% else %}bg-pink-100 dark:bg-pink-900/30 text-pink-700 dark:text-pink-300{% endif %}">
+        {{ habit.category|capitalize }}
+      </span>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Stat cards ─────────────────────────────────────────────── -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm text-center">
+      <p class="text-3xl font-extrabold text-amber-500">{{ current_streak }}</p>
+      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1 uppercase tracking-wide">Current Streak</p>
+      <p class="text-xs text-gray-400 dark:text-gray-600 mt-0.5">days</p>
+    </div>
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm text-center">
+      <p class="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">{{ longest_streak }}</p>
+      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1 uppercase tracking-wide">Longest Streak</p>
+      <p class="text-xs text-gray-400 dark:text-gray-600 mt-0.5">days</p>
+    </div>
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm text-center">
+      <p class="text-3xl font-extrabold text-emerald-500">{{ completion_rate }}%</p>
+      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1 uppercase tracking-wide">Last 30 Days</p>
+      <p class="text-xs text-gray-400 dark:text-gray-600 mt-0.5">completion</p>
+    </div>
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm text-center">
+      <p class="text-3xl font-extrabold text-gray-800 dark:text-gray-100">{{ total }}</p>
+      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1 uppercase tracking-wide">Total Done</p>
+      <p class="text-xs text-gray-400 dark:text-gray-600 mt-0.5">all time</p>
+    </div>
+  </div>
+
+  <!-- ── Heatmap ─────────────────────────────────────────────────── -->
+  <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
+    <div class="flex items-center justify-between mb-5">
+      <h2 class="text-base font-semibold text-gray-900 dark:text-white">Activity Heatmap</h2>
+      <div class="flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500">
+        <span>Less</span>
+        <div class="flex gap-1">
+          <div class="w-3 h-3 rounded-sm bg-gray-100 dark:bg-gray-800"></div>
+          <div class="w-3 h-3 rounded-sm opacity-40" style="background-color: {{ habit.color }}"></div>
+          <div class="w-3 h-3 rounded-sm opacity-70" style="background-color: {{ habit.color }}"></div>
+          <div class="w-3 h-3 rounded-sm" style="background-color: {{ habit.color }}"></div>
+        </div>
+        <span>More</span>
+      </div>
+    </div>
+
+    <!-- Scrollable heatmap wrapper -->
+    <div class="overflow-x-auto scrollbar-hide pb-2">
+      <div class="flex gap-1 min-w-max" id="heatmap-grid">
+        <!-- Day labels column -->
+        <div class="flex flex-col gap-1 mr-1 pt-5">
+          {% for label in ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'] %}
+          <div class="w-7 h-3 text-right text-xs text-gray-400 dark:text-gray-600 leading-3 pr-1">{{ label }}</div>
+          {% endfor %}
+        </div>
+
+        <!-- Weeks -->
+        {% set month_labels = {} %}
+        {% for week in heatmap_data %}
+        <div class="flex flex-col gap-1">
+          <!-- Month label slot (show label if first day of month) -->
+          {% set first_valid = namespace(found=false, label='') %}
+          {% for day in week %}
+            {% if day and not first_valid.found and day.day <= 7 %}
+              {% set first_valid.found = true %}
+              {% set first_valid.label = day.month %}
+            {% endif %}
+          {% endfor %}
+          <div class="h-4 text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap leading-4">
+            {% if first_valid.found %}{{ first_valid.label }}{% endif %}
+          </div>
+          {% for day in week %}
+            {% if day %}
+            <div class="heatmap-cell w-3 h-3 rounded-sm cursor-pointer relative group/cell"
+                 style="background-color: {% if day.completed %}{{ habit.color }}{% else %}{% if loop.index0 < 5 %}#f3f4f6{% else %}#f9fafb{% endif %}{% endif %}"
+                 :class="document.documentElement.classList.contains('dark') ? '' : ''"
+                 title="{{ day.date }}: {% if day.completed %}Completed ✓{% else %}Not done{% endif %}">
+              <!-- Tooltip -->
+              <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-20
+                          bg-gray-900 dark:bg-gray-700 text-white text-xs rounded-lg px-2.5 py-1.5
+                          whitespace-nowrap opacity-0 group-hover/cell:opacity-100 pointer-events-none
+                          transition-opacity duration-150 shadow-lg">
+                {{ day.date }}
+                <span class="ml-1 {% if day.completed %}text-emerald-400{% else %}text-gray-400{% endif %}">
+                  {% if day.completed %}✓{% else %}–{% endif %}
+                </span>
+                <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-700"></div>
+              </div>
+            </div>
+            {% else %}
+            <div class="w-3 h-3"></div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Last 30 days bar chart ─────────────────────────────────── -->
+  <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
+    <h2 class="text-base font-semibold text-gray-900 dark:text-white mb-5">Last 30 Days</h2>
+    <canvas id="thirtyDayChart" height="120"></canvas>
+  </div>
+
+  <!-- ── Actions ────────────────────────────────────────────────── -->
+  <div class="flex flex-wrap gap-3 pb-4">
+    <a href="{{ url_for('habits.edit', habit_id=habit.id) }}"
+       class="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition-colors">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+      </svg>
+      Edit Habit
+    </a>
+    <a href="{{ url_for('dashboard.index') }}"
+       class="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 text-sm font-semibold rounded-xl transition-colors">
+      Back to Dashboard
+    </a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Dark-mode aware heatmap cell styling
+document.addEventListener('DOMContentLoaded', () => {
+  const dark = document.documentElement.classList.contains('dark');
+  document.querySelectorAll('.heatmap-cell').forEach(cell => {
+    const completed = cell.title.includes('Completed');
+    if (!completed) {
+      cell.style.backgroundColor = dark ? '#1f2937' : '#f3f4f6';
+    }
+  });
+
+  // Watch for theme changes
+  const observer = new MutationObserver(() => {
+    const nowDark = document.documentElement.classList.contains('dark');
+    document.querySelectorAll('.heatmap-cell').forEach(cell => {
+      const completed = cell.title.includes('Completed');
+      if (!completed) {
+        cell.style.backgroundColor = nowDark ? '#1f2937' : '#f3f4f6';
+      }
+    });
+  });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+});
+
+// 30-day chart
+const thirtyDayData = {{ habit.get_last_30_days() | tojson }};
+const habitColor = '{{ habit.color }}';
+
+document.addEventListener('DOMContentLoaded', () => {
+  const ctx = document.getElementById('thirtyDayChart');
+  if (!ctx) return;
+  const dark = document.documentElement.classList.contains('dark');
+  const gridColor = dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const textColor = dark ? '#9ca3af' : '#6b7280';
+
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: thirtyDayData.map(d => d.label),
+      datasets: [{
+        label: 'Completed',
+        data: thirtyDayData.map(d => d.completed ? 1 : 0),
+        backgroundColor: thirtyDayData.map(d => d.completed ? habitColor : (dark ? '#1f2937' : '#f3f4f6')),
+        borderColor: thirtyDayData.map(d => d.completed ? habitColor : 'transparent'),
+        borderWidth: 1,
+        borderRadius: 4,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => thirtyDayData[ctx.dataIndex].completed ? ' Completed ✓' : ' Not done'
+          }
+        }
+      },
+      scales: {
+        y: {
+          display: false,
+          beginAtZero: true,
+          max: 1,
+        },
+        x: {
+          ticks: {
+            color: textColor,
+            maxTicksLimit: 10,
+            maxRotation: 0,
+          },
+          grid: { display: false },
+          border: { display: false },
+        }
+      }
+    }
+  });
+});
+</script>
+{% endblock %}

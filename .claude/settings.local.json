@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip3 install:*)",
+      "Bash(python3 -c \":*)",
+      "Bash(kill %1)",
+      "Bash(python3 -m pip install Flask Flask-SQLAlchemy Flask-Login Werkzeug)",
+      "Bash(conda run:*)",
+      "Read(//Users/anushreenaik/anaconda3/**)",
+      "Read(//Users/anushreenaik/miniconda3/**)",
+      "Read(//Users/anushreenaik/opt/anaconda3/**)",
+      "Read(//opt/homebrew/Caskroom/**)",
+      "Read(//opt/**)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(ls /opt/anaconda3/bin/python*)"
+    ]
+  }
+}

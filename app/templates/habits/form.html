@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Habit' if habit else 'New Habit' }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto animate-slide-up">
+
+  <!-- Header -->
+  <div class="mb-6">
+    <a href="{{ url_for('habits.index') }}"
+       class="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors mb-3">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+      </svg>
+      Back to Habits
+    </a>
+    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
+      {{ 'Edit Habit' if habit else 'Create New Habit' }}
+    </h1>
+    <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">
+      {{ 'Update your habit details below.' if habit else 'Define a new habit to track daily.' }}
+    </p>
+  </div>
+
+  <form method="POST" x-data="habitForm()" @submit="submitting = true" novalidate
+        action="{{ url_for('habits.edit', habit_id=habit.id) if habit else url_for('habits.create') }}">
+
+    <div class="space-y-6">
+
+      <!-- ── Basic info ──────────────────────────────────────────── -->
+      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm space-y-5">
+        <h2 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Details</h2>
+
+        <!-- Name -->
+        <div>
+          <label for="name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+            Habit Name <span class="text-red-500">*</span>
+          </label>
+          <input id="name" name="name" type="text" required maxlength="100"
+                 placeholder="e.g. Morning meditation, Read 20 pages…"
+                 value="{{ habit.name if habit else '' }}"
+                 class="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700
+                        bg-white dark:bg-gray-800 text-gray-900 dark:text-white
+                        placeholder-gray-400 dark:placeholder-gray-500
+                        focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+                        transition-colors text-sm" />
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label for="description" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+            Description <span class="text-gray-400 font-normal">(optional)</span>
+          </label>
+          <textarea id="description" name="description" rows="3" maxlength="500"
+                    placeholder="Why is this habit important to you?"
+                    class="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700
+                           bg-white dark:bg-gray-800 text-gray-900 dark:text-white
+                           placeholder-gray-400 dark:placeholder-gray-500
+                           focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+                           transition-colors text-sm resize-none">{{ habit.description if habit else '' }}</textarea>
+        </div>
+
+        <!-- Category -->
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Category</label>
+          <div class="flex flex-wrap gap-2">
+            {% set cats = [
+              ('health',       'emerald', '🌿'),
+              ('productivity', 'blue',    '⚡'),
+              ('learning',     'purple',  '📚'),
+              ('fitness',      'orange',  '💪'),
+              ('personal',     'pink',    '✨'),
+            ] %}
+            {% for cat, color, icon in cats %}
+            <label class="cursor-pointer">
+              <input type="radio" name="category" value="{{ cat }}" class="sr-only peer"
+                     {% if (habit and habit.category == cat) or (not habit and cat == 'personal') %}checked{% endif %} />
+              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium border-2 transition-all
+                           border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400
+                           peer-checked:border-{{ color }}-500 peer-checked:bg-{{ color }}-50 dark:peer-checked:bg-{{ color }}-900/20
+                           peer-checked:text-{{ color }}-700 dark:peer-checked:text-{{ color }}-300
+                           hover:border-{{ color }}-300 dark:hover:border-{{ color }}-700">
+                {{ icon }} {{ cat|capitalize }}
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Color ─────────────────────────────────────────────── -->
+      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm">
+        <h2 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-4">Color Label</h2>
+        <div class="flex flex-wrap gap-3 items-center">
+          {% set current_color = habit.color if habit else '#6366f1' %}
+          {% for c in palette %}
+          <label class="cursor-pointer">
+            <input type="radio" name="color" value="{{ c }}" class="sr-only peer"
+                   {% if c == current_color %}checked{% endif %}
+                   @change="selectedColor = '{{ c }}'" />
+            <span class="block w-9 h-9 rounded-xl transition-all border-2
+                         peer-checked:border-gray-900 dark:peer-checked:border-white peer-checked:scale-110
+                         border-transparent hover:scale-105"
+                  style="background-color: {{ c }}">
+            </span>
+          </label>
+          {% endfor %}
+          <!-- Custom color picker -->
+          <div class="relative">
+            <label class="cursor-pointer">
+              <input type="color" id="customColor" class="sr-only"
+                     value="{{ current_color }}"
+                     @input="customPick($event)" />
+              <span class="flex items-center justify-center w-9 h-9 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600 hover:border-indigo-400 transition-colors cursor-pointer"
+                    :style="customColorActive ? `background-color: ${selectedColor}; border-color: ${selectedColor}` : ''"
+                    @click="$refs.colorInput.click()">
+                <svg x-show="!customColorActive" class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/>
+                </svg>
+              </span>
+              <input type="color" x-ref="colorInput" class="sr-only"
+                     value="{{ current_color }}"
+                     @input="customPick($event)" />
+            </label>
+          </div>
+        </div>
+        <!-- Preview -->
+        <div class="mt-4 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg shadow-sm transition-colors" :style="`background-color: ${selectedColor}`"></div>
+          <span class="text-sm text-gray-500 dark:text-gray-400">Preview · <span x-text="selectedColor" class="font-mono text-xs"></span></span>
+        </div>
+        <!-- Hidden color input that gets submitted -->
+        <input type="hidden" name="color" :value="selectedColor" id="colorValue" />
+      </div>
+
+      <!-- ── Reminders ──────────────────────────────────────────── -->
+      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 shadow-sm"
+           x-data="reminderForm({{ (habit.reminder_enabled)|tojson if habit else 'false' }},
+                                '{{ habit.reminder_frequency if habit else 'daily' }}',
+                                {{ habit.reminder_days_list|tojson if habit else '[]' }},
+                                {{ habit.reminder_every_x if habit else 1 }})">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Reminders</h2>
+            <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">Browser notifications (requires permission)</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" name="reminder_enabled" value="1" class="sr-only peer"
+                   x-model="enabled" />
+            <div class="w-11 h-6 bg-gray-200 dark:bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-500
+                        rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white
+                        after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white
+                        after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all
+                        peer-checked:bg-indigo-600 transition-colors"></div>
+          </label>
+        </div>
+
+        <div x-show="enabled" x-cloak x-transition class="space-y-4 pt-2 border-t border-gray-100 dark:border-gray-800">
+          <!-- Frequency -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Frequency</label>
+            <div class="flex flex-wrap gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="reminder_frequency" value="daily" class="sr-only peer" x-model="frequency" />
+                <span class="px-3 py-1.5 rounded-lg text-sm border-2 font-medium transition-all
+                             border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400
+                             peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-900/20 peer-checked:text-indigo-700 dark:peer-checked:text-indigo-300">
+                  Every day
+                </span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="reminder_frequency" value="weekdays" class="sr-only peer" x-model="frequency" />
+                <span class="px-3 py-1.5 rounded-lg text-sm border-2 font-medium transition-all
+                             border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400
+                             peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-900/20 peer-checked:text-indigo-700 dark:peer-checked:text-indigo-300">
+                  Weekdays
+                </span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="reminder_frequency" value="specific_days" class="sr-only peer" x-model="frequency" />
+                <span class="px-3 py-1.5 rounded-lg text-sm border-2 font-medium transition-all
+                             border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400
+                             peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-900/20 peer-checked:text-indigo-700 dark:peer-checked:text-indigo-300">
+                  Specific days
+                </span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="reminder_frequency" value="every_x_days" class="sr-only peer" x-model="frequency" />
+                <span class="px-3 py-1.5 rounded-lg text-sm border-2 font-medium transition-all
+                             border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400
+                             peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-900/20 peer-checked:text-indigo-700 dark:peer-checked:text-indigo-300">
+                  Every X days
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Specific days picker -->
+          <div x-show="frequency === 'specific_days'" x-cloak>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Select days</label>
+            <div class="flex gap-1.5 flex-wrap">
+              {% for day_num, day_name in [(0,'Mon'),(1,'Tue'),(2,'Wed'),(3,'Thu'),(4,'Fri'),(5,'Sat'),(6,'Sun')] %}
+              <label class="cursor-pointer">
+                <input type="checkbox" name="reminder_days" value="{{ day_num }}" class="sr-only peer"
+                       :checked="days.includes({{ day_num }})"
+                       @change="toggleDay({{ day_num }})" />
+                <span class="flex items-center justify-center w-12 h-10 rounded-lg text-sm font-medium border-2 transition-all
+                             border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400
+                             peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-900/20 peer-checked:text-indigo-700 dark:peer-checked:text-indigo-300">
+                  {{ day_name }}
+                </span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Every X days -->
+          <div x-show="frequency === 'every_x_days'" x-cloak class="flex items-center gap-3">
+            <label class="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">Every</label>
+            <input type="number" name="reminder_every_x" min="1" max="365"
+                   x-model="everyX"
+                   class="w-20 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800
+                          text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
+            <label class="text-sm text-gray-500 dark:text-gray-400">days</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Submit ─────────────────────────────────────────────── -->
+      <div class="flex items-center gap-3 pb-4">
+        <button type="submit" :disabled="submitting"
+                class="flex-1 sm:flex-none px-8 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400
+                       text-white font-semibold rounded-xl transition-colors text-sm shadow-sm flex items-center justify-center gap-2">
+          <svg x-show="submitting" x-cloak class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+          </svg>
+          <span x-text="submitting ? 'Saving…' : ('{{ 'Save Changes' if habit else 'Create Habit' }}')"></span>
+        </button>
+        <a href="{{ url_for('habits.index') }}"
+           class="px-5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300
+                  hover:bg-gray-50 dark:hover:bg-gray-800 font-medium text-sm transition-colors">
+          Cancel
+        </a>
+      </div>
+
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function habitForm() {
+  return {
+    submitting: false,
+    selectedColor: '{{ habit.color if habit else "#6366f1" }}',
+    customColorActive: false,
+    customPick(e) {
+      this.selectedColor = e.target.value;
+      this.customColorActive = true;
+      // Uncheck all radio buttons for preset colors
+      document.querySelectorAll('input[name="color"]').forEach(r => r.checked = false);
+    },
+    init() {
+      // Watch radio button changes
+      document.querySelectorAll('input[name="color"]').forEach(r => {
+        r.addEventListener('change', () => {
+          this.selectedColor = r.value;
+          this.customColorActive = false;
+        });
+      });
+    }
+  };
+}
+
+function reminderForm(enabled, frequency, days, everyX) {
+  return {
+    enabled,
+    frequency,
+    days: days || [],
+    everyX: everyX || 1,
+    toggleDay(d) {
+      const i = this.days.indexOf(d);
+      if (i >= 0) this.days.splice(i, 1);
+      else this.days.push(d);
+    }
+  };
+}
+</script>
+{% endblock %}
